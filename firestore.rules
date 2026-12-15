@@ -1,0 +1,384 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- Helper Functions ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string;
+    }
+
+    function requesterEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isOwnerEmail() {
+      return isVerifiedUser() && requesterEmailLower() == 'byqapp@gmail.com';
+    }
+
+    function adminDocPath() {
+      return /databases/$(database)/documents/admin_accounts/$(requesterEmailLower());
+    }
+
+    function isActiveAdmin() {
+      return isVerifiedUser() &&
+        exists(adminDocPath()) &&
+        get(adminDocPath()).data.status == 'ACTIVE' &&
+        get(adminDocPath()).data.role in ['ADMIN', 'ADMIN_OPERATIONAL'];
+    }
+
+    function hasAdminPerm(perm) {
+      return isActiveAdmin() &&
+        get(adminDocPath()).data.permissions is list &&
+        perm in get(adminDocPath()).data.permissions;
+    }
+
+    function isOwnerOrPerm(perm) {
+      return isOwnerEmail() || hasAdminPerm(perm);
+    }
+
+    function isOwnerOrAnyPerm(perms) {
+      return isOwnerEmail() || (
+        isActiveAdmin() &&
+        get(adminDocPath()).data.permissions is list &&
+        get(adminDocPath()).data.permissions.hasAny(perms)
+      );
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[A-Za-z0-9_\\-]+$');
+    }
+
+    function isValidEmailDocId(id) {
+      return id is string &&
+        id.size() >= 5 &&
+        id.size() <= 128 &&
+        id.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function isOwnerSelf(userId) {
+      return isSignedIn() && request.auth.uid == userId && isValidId(userId);
+    }
+
+    function hasValidOptionalTimestamp(fieldName) {
+      return !(fieldName in request.resource.data) ||
+        (request.resource.data[fieldName] is timestamp && request.resource.data[fieldName] <= request.time);
+    }
+
+    // --- 1. User-Private Synced Data ---
+
+    match /users/{userId} {
+      allow get: if isOwnerSelf(userId);
+      allow create, update: if isOwnerSelf(userId) &&
+        request.resource.data.keys().hasAll(['uid']) &&
+        request.resource.data.uid == userId &&
+        hasValidOptionalTimestamp('updatedAt');
+      allow delete: if isOwnerSelf(userId);
+
+      match /shift_overrides/{overrideId} {
+        allow read: if isOwnerSelf(userId);
+        allow create, update: if isOwnerSelf(userId) && isValidId(overrideId) && hasValidOptionalTimestamp('updatedAt');
+        allow delete: if isOwnerSelf(userId);
+      }
+
+      match /attendance_logs/{logId} {
+        allow read: if isOwnerSelf(userId);
+        allow create, update: if isOwnerSelf(userId) && isValidId(logId) && hasValidOptionalTimestamp('updatedAt');
+        allow delete: if isOwnerSelf(userId);
+      }
+
+      match /holidays/{holidayId} {
+        allow read: if isOwnerSelf(userId);
+        allow create, update: if isOwnerSelf(userId) && isValidId(holidayId) && hasValidOptionalTimestamp('updatedAt');
+        allow delete: if isOwnerSelf(userId);
+      }
+
+      match /reminders/{reminderId} {
+        allow read: if isOwnerSelf(userId);
+        allow create, update: if isOwnerSelf(userId) && isValidId(reminderId) && hasValidOptionalTimestamp('updatedAt');
+        allow delete: if isOwnerSelf(userId);
+      }
+
+      match /allowances/{allowanceId} {
+        allow read: if isOwnerSelf(userId);
+        allow create, update: if isOwnerSelf(userId) && isValidId(allowanceId) && hasValidOptionalTimestamp('updatedAt');
+        allow delete: if isOwnerSelf(userId);
+      }
+
+      match /manual_ot_logs/{otId} {
+        allow read: if isOwnerSelf(userId);
+        allow create, update: if isOwnerSelf(userId) &&
+          isValidId(otId) &&
+          (!('manualPayAmount' in request.resource.data) || request.resource.data.manualPayAmount == null || (request.resource.data.manualPayAmount is int && request.resource.data.manualPayAmount >= 0)) &&
+          hasValidOptionalTimestamp('updatedAt');
+        allow delete: if isOwnerSelf(userId);
+      }
+
+      match /custom_shift_patterns/{patternId} {
+        allow read, delete: if isOwnerSelf(userId);
+        allow create, update: if isOwnerSelf(userId) &&
+          isValidId(patternId) &&
+          request.resource.data.id == patternId &&
+          request.resource.data.ownerUid == userId &&
+          request.resource.data.name is string &&
+          request.resource.data.name.size() >= 1 &&
+          request.resource.data.cycleCount is int &&
+          request.resource.data.cycleCount >= 2 &&
+          request.resource.data.cycleCount <= 5 &&
+          hasValidOptionalTimestamp('updatedAt');
+      }
+
+      match /inbox_messages/{msgId} {
+        allow get, list: if isOwnerSelf(userId);
+        allow create: if isValidId(msgId) &&
+          request.resource.data.userId == userId &&
+          request.resource.data.title is string &&
+          request.resource.data.body is string &&
+          (
+            isOwnerSelf(userId) ||
+            (request.resource.data.category == 'DONOR_APPRECIATION' && isOwnerOrPerm('VIEW_COIN_BUYERS')) ||
+            (request.resource.data.category == 'SUPPORT_REPLY' && isOwnerOrPerm('RESPOND_TICKETS')) ||
+            isOwnerOrAnyPerm(['RESPOND_TICKETS', 'UPDATE_TICKET_STATUS', 'VIEW_USERS', 'VIEW_USER_DETAIL', 'VIEW_COIN_BUYERS'])
+          );
+        allow update, delete: if isOwnerSelf(userId);
+      }
+    }
+
+    // --- 2. Registered Users Directory & Moderation ---
+
+    match /registered_users/{userId} {
+      allow get: if isOwnerSelf(userId) ||
+        isOwnerOrAnyPerm([
+          'VIEW_USERS',
+          'VIEW_USER_DETAIL',
+          'VIEW_DASHBOARD',
+          'VIEW_ANALYTICS',
+          'VIEW_COIN_BUYERS',
+          'VIEW_USER_COIN_STATUS'
+        ]);
+      allow list: if isOwnerOrAnyPerm([
+        'VIEW_USERS',
+        'VIEW_USER_DETAIL',
+        'VIEW_DASHBOARD',
+        'VIEW_ANALYTICS',
+        'VIEW_COIN_BUYERS',
+        'VIEW_USER_COIN_STATUS'
+      ]);
+      allow create: if isOwnerSelf(userId) &&
+        request.resource.data.uid == userId &&
+        request.resource.data.email is string &&
+        request.resource.data.accountStatus == 'ACTIVE' &&
+        (!('restrictionReason' in request.resource.data) || request.resource.data.restrictionReason == '');
+      allow update: if (
+        isOwnerSelf(userId) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.accountStatus == resource.data.accountStatus &&
+        request.resource.data.restrictionReason == resource.data.restrictionReason
+      ) || (
+        isSignedIn() &&
+        userId != request.auth.uid &&
+        request.resource.data.uid == resource.data.uid &&
+        resource.data.email.lower() != 'byqapp@gmail.com' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountStatus', 'restrictionReason', 'updatedAtMillis']) &&
+        (
+          (request.resource.data.accountStatus == 'SUSPENDED' && isOwnerOrPerm('DISABLE_USER')) ||
+          (request.resource.data.accountStatus in ['ACTIVE', 'RESTRICTED'] && isOwnerOrPerm('CHANGE_USER_STATUS'))
+        )
+      );
+      allow delete: if (isOwnerSelf(userId) && !isOwnerEmail()) ||
+        (isOwnerOrPerm('DELETE_USER') && userId != request.auth.uid && resource.data.email.lower() != 'byqapp@gmail.com');
+    }
+
+    // --- 3. Admin & Operational Staff Accounts (Keyed by Normalized Lowercase Email) ---
+
+    match /admin_accounts/{emailLower} {
+      allow get: if isOwnerEmail() || (isVerifiedUser() && requesterEmailLower() == emailLower);
+      allow list: if isOwnerEmail();
+      allow create, update: if isOwnerEmail() &&
+        isValidEmailDocId(emailLower) &&
+        emailLower != 'byqapp@gmail.com' &&
+        request.resource.data.email == emailLower &&
+        request.resource.data.role in ['ADMIN', 'ADMIN_OPERATIONAL'] &&
+        request.resource.data.status in ['ACTIVE', 'DISABLED', 'PENDING_ACTIVATION'] &&
+        request.resource.data.permissions is list &&
+        request.resource.data.permissions.size() >= 1 &&
+        request.resource.data.permissions.size() <= 28;
+      allow delete: if isOwnerEmail() && emailLower != 'byqapp@gmail.com';
+    }
+
+    // --- 4. Global Custom Shifts ---
+
+    match /custom_shifts/{cloudId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isValidId(cloudId) && (
+        isOwnerEmail() ||
+        (isActiveAdmin() && get(adminDocPath()).data.role == 'ADMIN' && 'VIEW_DASHBOARD' in get(adminDocPath()).data.permissions)
+      );
+    }
+
+    // --- 5. Global System Configuration (Owner-only writes) ---
+
+    match /system_config/{docId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isOwnerEmail() && isValidId(docId);
+    }
+
+    // --- 6. App Announcements ---
+
+    match /app_announcements/{annId} {
+      allow get, list: if isSignedIn();
+      allow create: if isValidId(annId) &&
+        isOwnerOrPerm('CREATE_ANNOUNCEMENTS') &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() > 0 &&
+        request.resource.data.body is string;
+      allow update: if isValidId(annId) && isOwnerOrPerm('EDIT_ANNOUNCEMENTS');
+      allow delete: if isOwnerOrPerm('DELETE_ANNOUNCEMENTS');
+    }
+
+    // --- 7. Support Tickets (Scoped Queries & Strict RBAC) ---
+
+    match /support_tickets/{ticketId} {
+      allow get: if (isSignedIn() && resource.data.userId == request.auth.uid) || isOwnerOrPerm('VIEW_TICKETS');
+      allow list: if (isSignedIn() && resource.data.userId == request.auth.uid) || isOwnerOrPerm('VIEW_TICKETS');
+      allow create: if isSignedIn() &&
+        isValidId(ticketId) &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'OPEN' &&
+        request.resource.data.adminResponse == '' &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() > 0 &&
+        request.resource.data.description is string &&
+        request.resource.data.description.size() > 0;
+      allow update: if isOwnerEmail() || (
+        isActiveAdmin() &&
+        (hasAdminPerm('UPDATE_TICKET_STATUS') || hasAdminPerm('RESPOND_TICKETS') || hasAdminPerm('CLOSE_TICKETS')) &&
+        request.resource.data.userId == resource.data.userId &&
+        (
+          request.resource.data.status == resource.data.status ||
+          (request.resource.data.status == 'CLOSED' ? hasAdminPerm('CLOSE_TICKETS') : hasAdminPerm('UPDATE_TICKET_STATUS'))
+        ) &&
+        (
+          request.resource.data.adminResponse == resource.data.adminResponse ||
+          hasAdminPerm('RESPOND_TICKETS')
+        )
+      );
+      allow delete: if isOwnerEmail() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // --- 8. Promo Vouchers & Redemptions ---
+
+    match /promo_vouchers/{voucherCode} {
+      allow get: if isSignedIn();
+      allow list: if isOwnerOrAnyPerm(['VIEW_VOUCHERS', 'CREATE_VOUCHERS', 'EDIT_VOUCHERS', 'DISABLE_VOUCHERS']);
+      allow create: if isValidId(voucherCode) &&
+        isOwnerOrPerm('CREATE_VOUCHERS') &&
+        request.resource.data.code is string &&
+        request.resource.data.code.size() >= 3 &&
+        request.resource.data.bonusCoins is int &&
+        request.resource.data.bonusCoins >= 0;
+      allow update: if (
+        request.resource.data.isActive == false &&
+        resource.data.isActive == true &&
+        isOwnerOrPerm('DISABLE_VOUCHERS')
+      ) || (
+        isOwnerOrPerm('EDIT_VOUCHERS') &&
+        (request.resource.data.isActive == true || isOwnerOrPerm('DISABLE_VOUCHERS'))
+      ) || (
+        // Atomic user redemption: only usedCount incremented by +1 alongside own voucher_redemptions doc
+        isSignedIn() &&
+        resource.data.isActive == true &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount']) &&
+        request.resource.data.usedCount is int &&
+        resource.data.usedCount is int &&
+        request.resource.data.usedCount == resource.data.usedCount + 1 &&
+        request.resource.data.usedCount <= resource.data.maxRedemptions &&
+        existsAfter(/databases/$(database)/documents/voucher_redemptions/$(request.auth.uid + '_' + resource.data.id))
+      );
+      allow delete: if isOwnerEmail();
+    }
+
+    match /voucher_redemptions/{redemptionId} {
+      allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) || isOwnerOrPerm('VIEW_VOUCHERS');
+      allow create: if isSignedIn() &&
+        isValidId(redemptionId) &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.voucherId is string &&
+        redemptionId == (request.auth.uid + '_' + request.resource.data.voucherId);
+      allow update: if false;
+      allow delete: if isOwnerEmail() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // --- 9. Payment Transactions ---
+
+    match /payment_transactions/{txId} {
+      allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) ||
+        isOwnerOrAnyPerm(['VIEW_TRANSACTIONS', 'VIEW_REVENUE', 'VIEW_FINANCIAL_REPORTS', 'VIEW_PURCHASE_HISTORY']);
+      allow create: if isSignedIn() &&
+        isValidId(txId) &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.amountIdr is int &&
+        request.resource.data.amountIdr >= 0 &&
+        request.resource.data.coinsGranted is int &&
+        request.resource.data.coinsGranted >= 0;
+      allow update: if false;
+      allow delete: if isOwnerEmail() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // --- 10. Append-Only Audit Logs & Backups ---
+
+    match /admin_activity_logs/{logId} {
+      allow get, list: if isOwnerOrPerm('VIEW_ACTIVITY_LOGS');
+      allow create: if isValidId(logId) &&
+        (isOwnerEmail() || isActiveAdmin()) &&
+        request.resource.data.actorUid == request.auth.uid &&
+        request.resource.data.summary is string;
+      allow update, delete: if false;
+    }
+
+    match /database_backups/{backupId} {
+      allow get, list: if isOwnerEmail();
+      allow create: if isValidId(backupId) && isOwnerEmail();
+      allow update, delete: if false;
+    }
+
+    // --- 11. Account Deletion Requests & User Consent Audit ---
+
+    match /account_deletion_requests/{requestId} {
+      allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) ||
+        isOwnerOrAnyPerm(['VIEW_USERS', 'VIEW_USER_DETAIL', 'DELETE_USER', 'VIEW_TICKETS']);
+      allow create: if isSignedIn() &&
+        isValidId(requestId) &&
+        request.resource.data.id == requestId &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.consentAccepted == true &&
+        request.resource.data.consentText is string &&
+        request.resource.data.consentText.size() >= 10 &&
+        request.resource.data.consentText.size() <= 1000 &&
+        request.resource.data.consentAcceptedAtMillis is int &&
+        request.resource.data.consentAcceptedAtMillis > 0 &&
+        request.resource.data.userEmail is string &&
+        request.resource.data.accountScope == 'GOOGLE_CONNECTED_ACCOUNT' &&
+        request.resource.data.status in ['SUBMITTED', 'COMPLETED'];
+      allow update: if isOwnerOrAnyPerm(['DELETE_USER', 'CHANGE_USER_STATUS', 'UPDATE_TICKET_STATUS']) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminNote', 'processedByEmail', 'updatedAtMillis', 'deletedCloudAndLocal']) &&
+        request.resource.data.status in ['SUBMITTED', 'COMPLETED', 'REVIEWED'];
+      allow delete: if isOwnerEmail();
+    }
+
+    // --- Default Deny ---
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

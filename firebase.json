@@ -1,0 +1,12 @@
+{
+  "firestore": {
+    "database": "ai-studio-android-supershi-86944830-4bee-43aa-8ac7-d4994b11da1c",
+    "rules": "firestore.rules"
+  },
+  "emulators": {
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8085
+    }
+  }
+}

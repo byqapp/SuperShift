@@ -1,0 +1,6 @@
+{
+  "name": "SuperShift",
+  "description": "Aplikasi jadwal shift kerja 4-2 dan 6-2 (Pagi, Sore, Malam, OFF), pencatatan lembur manual per kategori, kalender libur nasional otomatis, kalkulator lembur, serta ekspor PDF & Excel oleh ByQ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

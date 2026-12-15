@@ -1,0 +1,362 @@
+{
+  "entities": {
+    "UserRootSettings": {
+      "title": "UserRootSettings",
+      "description": "Synced shift pattern, payroll, appearance, coin balance, and leave settings for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "rotationStartDate": { "type": "string" },
+        "scheduleHorizonMonths": { "type": "integer" },
+        "basicSalary": { "type": "integer" },
+        "payrollCutoffDay": { "type": "integer" },
+        "enableBpjsKesehatan": { "type": "boolean" },
+        "enableBpjsJht": { "type": "boolean" },
+        "enableBpjsJp": { "type": "boolean" },
+        "enablePph21": { "type": "boolean" },
+        "showSalaryFeatures": { "type": "boolean" },
+        "themeMode": { "type": "string" },
+        "themePreset": { "type": "string" },
+        "isLiquidGlass": { "type": "boolean" },
+        "textScale": { "type": "string" },
+        "language": { "type": "string" },
+        "userName": { "type": "string" },
+        "coinBalance": { "type": "integer" },
+        "totalCoinsEarned": { "type": "integer" },
+        "totalCoinsSpent": { "type": "integer" },
+        "donationCoinsEarned": { "type": "integer" },
+        "donationCount": { "type": "integer" },
+        "membershipTier": { "type": "string" },
+        "shiftPatternSystem": { "type": "string" },
+        "annualLeaveQuota": { "type": "integer" },
+        "annualLeaveUsedOffset": { "type": "integer" },
+        "useCustomShiftMode": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid"]
+    },
+    "UserInboxMessage": {
+      "title": "UserInboxMessage",
+      "description": "Direct inbox message delivered to a specific user by Owner Developer or authorized Admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "senderEmail": { "type": "string" },
+        "senderRole": { "type": "string" },
+        "category": { "type": "string" },
+        "isRead": { "type": "boolean" },
+        "createdAtMillis": { "type": "integer" }
+      },
+      "required": ["userId", "title", "body", "category", "isRead", "createdAtMillis"]
+    },
+    "RegisteredUser": {
+      "title": "RegisteredUser",
+      "description": "User directory profile, moderation status, coin totals, and shift preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "userName": { "type": "string" },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "RESTRICTED", "SUSPENDED"] },
+        "restrictionReason": { "type": "string" },
+        "coinBalance": { "type": "integer" },
+        "totalCoinsEarned": { "type": "integer" },
+        "totalCoinsSpent": { "type": "integer" },
+        "donationCoinsEarned": { "type": "integer" },
+        "donationCount": { "type": "integer" },
+        "membershipTier": { "type": "string" },
+        "showSalaryFeatures": { "type": "boolean" },
+        "shiftPatternSystem": { "type": "string" },
+        "scheduleHorizonMonths": { "type": "integer" },
+        "createdAtMillis": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" }
+      },
+      "required": ["uid", "email", "accountStatus"]
+    },
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Staff authorization record keyed by normalized lowercase email and managed exclusively by the sole Owner Developer.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "ADMIN_OPERATIONAL"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "DISABLED", "PENDING_ACTIVATION"] },
+        "permissions": { "type": "array", "items": { "type": "string" } },
+        "addedByUid": { "type": "string" },
+        "addedByEmail": { "type": "string" },
+        "createdAtMillis": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" },
+        "lastActivityAtMillis": { "type": "integer" },
+        "revokedBeforeSec": { "type": "integer" },
+        "permissionHistoryJson": { "type": "string" }
+      },
+      "required": ["email", "role", "status", "permissions"]
+    },
+    "CustomShiftType": {
+      "title": "CustomShiftType",
+      "description": "Global custom shift definition shared across all authenticated users.",
+      "type": "object",
+      "properties": {
+        "cloudId": { "type": "string" },
+        "name": { "type": "string" },
+        "shortCode": { "type": "string" },
+        "colorCategory": { "type": "string" },
+        "startHour": { "type": "integer" },
+        "startMinute": { "type": "integer" },
+        "endHour": { "type": "integer" },
+        "endMinute": { "type": "integer" },
+        "breakMinutes": { "type": "integer" },
+        "overtimeRuleType": { "type": "string" },
+        "fixedOvertimeHours": { "type": "number" },
+        "description": { "type": "string" },
+        "updatedAtMillis": { "type": "integer" }
+      },
+      "required": ["cloudId", "name", "shortCode"]
+    },
+    "SystemConfigDoc": {
+      "title": "SystemConfigDoc",
+      "description": "System configuration documents (feature_flags, maintenance_mode, version_control).",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string" },
+        "payloadJson": { "type": "string" },
+        "updatedByEmail": { "type": "string" },
+        "updatedAtMillis": { "type": "integer" }
+      },
+      "required": ["key", "payloadJson"]
+    },
+    "AppAnnouncement": {
+      "title": "AppAnnouncement",
+      "description": "In-app announcements published by Owner or authorized Admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string" },
+        "targetAudience": { "type": "string" },
+        "isActive": { "type": "boolean" },
+        "createdByEmail": { "type": "string" },
+        "createdAtMillis": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" }
+      },
+      "required": ["title", "body", "isActive"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "User bug reports and support inquiries with staff responses.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "userName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"] },
+        "adminResponse": { "type": "string" },
+        "respondedByEmail": { "type": "string" },
+        "createdAtMillis": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" }
+      },
+      "required": ["userId", "title", "description", "status"]
+    },
+    "PromoVoucher": {
+      "title": "PromoVoucher",
+      "description": "Redeemable coin bonus promo vouchers keyed by uppercase code.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "code": { "type": "string" },
+        "title": { "type": "string" },
+        "bonusCoins": { "type": "integer" },
+        "discountPercent": { "type": "integer" },
+        "validUntilIso": { "type": "string" },
+        "maxRedemptions": { "type": "integer" },
+        "usedCount": { "type": "integer" },
+        "isActive": { "type": "boolean" },
+        "createdByEmail": { "type": "string" },
+        "createdAtMillis": { "type": "integer" }
+      },
+      "required": ["id", "code", "bonusCoins", "maxRedemptions", "usedCount", "isActive"]
+    },
+    "VoucherRedemption": {
+      "title": "VoucherRedemption",
+      "description": "Per-user voucher redemption receipt enforcing single redemption per user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "voucherId": { "type": "string" },
+        "code": { "type": "string" },
+        "bonusCoins": { "type": "integer" },
+        "redeemedAtMillis": { "type": "integer" }
+      },
+      "required": ["id", "userId", "voucherId", "code"]
+    },
+    "PaymentTransaction": {
+      "title": "PaymentTransaction",
+      "description": "Recorded donation or coin purchase transaction.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "userName": { "type": "string" },
+        "tierId": { "type": "string" },
+        "tierTitle": { "type": "string" },
+        "amountIdr": { "type": "integer" },
+        "coinsGranted": { "type": "integer" },
+        "status": { "type": "string", "enum": ["SUCCESS", "PENDING", "REFUNDED"] },
+        "paymentMethod": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAtMillis": { "type": "integer" }
+      },
+      "required": ["id", "userId", "amountIdr", "coinsGranted", "status"]
+    },
+    "AdminActivityLog": {
+      "title": "AdminActivityLog",
+      "description": "Immutable audit log of Developer Center actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "actionType": { "type": "string" },
+        "targetUid": { "type": "string" },
+        "targetEmail": { "type": "string" },
+        "targetLabel": { "type": "string" },
+        "summary": { "type": "string" },
+        "details": { "type": "string" },
+        "timestampMillis": { "type": "integer" }
+      },
+      "required": ["actorUid", "actorEmail", "actionType", "summary", "timestampMillis"]
+    },
+    "DatabaseBackup": {
+      "title": "DatabaseBackup",
+      "description": "Owner-generated Firestore summary snapshot metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "createdByEmail": { "type": "string" },
+        "totalDocs": { "type": "integer" },
+        "collectionCountsJson": { "type": "string" },
+        "snapshotSummary": { "type": "string" },
+        "createdAtMillis": { "type": "integer" }
+      },
+      "required": ["id", "title", "createdByEmail", "totalDocs", "createdAtMillis"]
+    },
+    "UserCustomShiftPattern": {
+      "title": "UserCustomShiftPattern",
+      "description": "User-created custom shift rotation pattern with 2-6 schedules and 2-5 cycles, isolated per ownerUid.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "version": { "type": "integer" },
+        "name": { "type": "string" },
+        "schedulesJson": { "type": "string" },
+        "cycleCount": { "type": "integer" },
+        "startDateIso": { "type": "string" },
+        "isApplied": { "type": "boolean" },
+        "createdAtMillis": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "name", "schedulesJson", "cycleCount", "startDateIso", "isApplied"]
+    },
+    "AccountDeletionRequest": {
+      "title": "AccountDeletionRequest",
+      "description": "Audit log of user account deletion requests including explicit Google account deletion consent checklist verification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "userName": { "type": "string" },
+        "consentAccepted": { "type": "boolean" },
+        "consentText": { "type": "string" },
+        "consentAcceptedAtMillis": { "type": "integer" },
+        "accountScope": { "type": "string" },
+        "status": { "type": "string", "enum": ["SUBMITTED", "COMPLETED", "REVIEWED"] },
+        "deletedCloudAndLocal": { "type": "boolean" },
+        "adminNote": { "type": "string" },
+        "processedByEmail": { "type": "string" },
+        "createdAtMillis": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" }
+      },
+      "required": ["id", "userId", "userEmail", "consentAccepted", "consentText", "consentAcceptedAtMillis", "accountScope", "status", "createdAtMillis"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserRootSettings",
+      "description": "User-private synced app settings document."
+    },
+    "/users/{userId}/custom_shift_patterns/{patternId}": {
+      "schema": "UserCustomShiftPattern",
+      "description": "Per-user custom shift patterns isolated by ownerUid."
+    },
+    "/users/{userId}/inbox_messages/{msgId}": {
+      "schema": "UserInboxMessage",
+      "description": "Inbox messages sent to the user."
+    },
+    "/registered_users/{userId}": {
+      "schema": "RegisteredUser",
+      "description": "User directory and moderation state."
+    },
+    "/admin_accounts/{emailLower}": {
+      "schema": "AdminAccount",
+      "description": "Staff RBAC accounts keyed by lowercase verified email."
+    },
+    "/custom_shifts/{cloudId}": {
+      "schema": "CustomShiftType",
+      "description": "Global custom shift templates."
+    },
+    "/system_config/{docId}": {
+      "schema": "SystemConfigDoc",
+      "description": "Global feature flags, maintenance mode, and release version control."
+    },
+    "/app_announcements/{annId}": {
+      "schema": "AppAnnouncement",
+      "description": "In-app announcements."
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": "SupportTicket",
+      "description": "User feedback and support tickets."
+    },
+    "/promo_vouchers/{voucherCode}": {
+      "schema": "PromoVoucher",
+      "description": "Promo vouchers keyed by uppercase code."
+    },
+    "/voucher_redemptions/{redemptionId}": {
+      "schema": "VoucherRedemption",
+      "description": "Voucher redemption records keyed by {uid}_{voucherId}."
+    },
+    "/payment_transactions/{txId}": {
+      "schema": "PaymentTransaction",
+      "description": "Donation and coin transactions."
+    },
+    "/admin_activity_logs/{logId}": {
+      "schema": "AdminActivityLog",
+      "description": "Append-only staff activity audit logs."
+    },
+    "/database_backups/{backupId}": {
+      "schema": "DatabaseBackup",
+      "description": "Append-only Owner backup snapshots."
+    },
+    "/account_deletion_requests/{requestId}": {
+      "schema": "AccountDeletionRequest",
+      "description": "Account deletion requests with explicit user consent verification visible in Developer Center."
+    }
+  }
+}
